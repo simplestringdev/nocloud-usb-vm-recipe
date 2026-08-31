@@ -1,5 +1,7 @@
 # nocloud-usb-vm-recipe
 
+[![build](https://github.com/simplestringdev/nocloud-usb-vm-recipe/actions/workflows/build.yml/badge.svg)](https://github.com/simplestringdev/nocloud-usb-vm-recipe/actions/workflows/build.yml)
+
 A recipe for two things that come up together whenever you want to
 provision a cloud VM image on a machine that isn't a cloud: seeding
 `cloud-init` with a local ISO instead of a real metadata service, and
