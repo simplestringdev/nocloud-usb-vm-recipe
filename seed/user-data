@@ -1,0 +1,23 @@
+#cloud-config
+# Minimal, generic NoCloud seed - proves cloud-init ran without any real
+# cloud metadata service. Replace the ssh key and username for real use.
+hostname: nocloud-demo
+manage_etc_hosts: true
+
+users:
+  - name: demo
+    groups: [users]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleReplaceWithYourOwnRealKey demo@example
+
+write_files:
+  - path: /etc/nocloud-demo-marker
+    content: |
+      provisioned by NoCloud seed, no cloud metadata service involved.
+    owner: root:root
+    permissions: '0644'
+
+runcmd:
+  - echo "cloud-init runcmd executed at $(date -u)" >> /etc/nocloud-demo-marker

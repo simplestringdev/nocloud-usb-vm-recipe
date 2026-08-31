@@ -1,0 +1,28 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-build-seed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shellcheck the scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+          shellcheck scripts/build-seed.sh scripts/run-vm.sh
+
+      - name: Build the seed ISO for real and sanity-check its contents
+        run: |
+          sudo apt-get install -y --no-install-recommends genisoimage libarchive-tools
+          # This repo's scripts call mkisofs directly; genisoimage ships
+          # it as a compatible symlink on Debian/Ubuntu.
+          ./scripts/build-seed.sh seed /tmp/cidata.iso
+          test -f /tmp/cidata.iso
+          strings /tmp/cidata.iso | grep -qi cidata
+          bsdtar -tf /tmp/cidata.iso | grep -qx user-data
+          bsdtar -tf /tmp/cidata.iso | grep -qx meta-data
