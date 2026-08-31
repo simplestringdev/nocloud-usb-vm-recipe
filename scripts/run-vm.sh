@@ -28,11 +28,15 @@ set -eu
 : "${DISK:?set DISK to the base cloud image qcow2}"
 SEED_ISO=${SEED_ISO:-cidata.iso}
 SSH_PORT=${SSH_PORT:-2222}
-OVERLAY=$(mktemp -u /tmp/vm-overlay-XXXXXX.qcow2)
+OVERLAY=$(mktemp /tmp/vm-overlay-XXXXXX.qcow2)
 
 cleanup() { rm -f "$OVERLAY"; }
 trap cleanup EXIT
 
+# qemu-img is fine writing over the empty file mktemp just created -
+# using plain mktemp (not "-u") means the temp name is reserved
+# atomically, rather than handed out and then raced by anything else
+# on a shared /tmp before qemu-img gets to it.
 qemu-img create -f qcow2 -F qcow2 -b "$DISK" "$OVERLAY" >/dev/null
 
 USB_ARGS=""
@@ -41,8 +45,15 @@ if [ "${PASSTHROUGH_VENDOR:-}" != "" ] && [ "${PASSTHROUGH_PRODUCT:-}" != "" ]; 
 	echo "passing through USB device ${PASSTHROUGH_VENDOR}:${PASSTHROUGH_PRODUCT}" >&2
 fi
 
+# Deliberately NOT "exec"-ed: exec would replace this shell process
+# with qemu, and the EXIT trap above would then never run, leaking the
+# overlay file on every single invocation (found by an audit pass -
+# the comment used to claim "every run starts clean", which was true
+# for the BASE image but not for /tmp, which just grew one qcow2 per
+# run instead). Running it as a normal foreground command means the
+# trap fires once qemu exits, cleaning the overlay up for real.
 # shellcheck disable=SC2086
-exec qemu-system-x86_64 \
+qemu-system-x86_64 \
 	-m 2048 -smp 2 \
 	-drive file="$OVERLAY",if=virtio \
 	-drive file="$SEED_ISO",if=virtio,media=cdrom \

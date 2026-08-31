@@ -23,8 +23,8 @@ offline:
 DISK=debian-genericcloud.qcow2 SEED_ISO=cidata.iso ./scripts/run-vm.sh
 ```
 
-Tested for real (not just read about) on submundo: built a seed that
-sets a hostname, creates a user with an SSH key, and drops a marker
+Tested for real (not just read about) on a home OpenBSD box: built a
+seed that sets a hostname, creates a user with an SSH key, and drops a marker
 file via `runcmd`; booted a genuine Debian 13 `genericcloud` image
 against it under QEMU; SSHed in once cloud-init finished. All three
 took effect exactly as written:
@@ -55,8 +55,8 @@ exposed by a Linux kernel and doesn't apply to this host's hypervisor
 stack at all, while `usb-host` works the same way on any OS QEMU itself
 runs on, because libusb is the thing doing the work.
 
-I tested this for real on submundo against an actual attached USB
-device (a card reader, `0bda:0129`, chosen specifically because nothing
+I tested this for real on the same home OpenBSD box against an actual
+attached USB device (a card reader, `0bda:0129`, chosen specifically because nothing
 on the host depends on it being available). The result: the guest
 booted, the emulated EHCI controller showed up fine, but the real
 device never appeared inside the guest at all - no entry under
@@ -76,6 +76,18 @@ fluke - and the honest conclusion is: `usb-host` is the right tool for
 this job in general, but verify it actually attaches on your specific
 host before depending on it, don't assume from the command succeeding
 with no error that the device made it through.
+
+## A bug an audit pass found (fixed)
+
+`run-vm.sh` used to `exec qemu-system-x86_64 ...` at the end - which
+replaces the shell process outright, so the `trap cleanup EXIT` set up
+earlier in the script never actually ran. Every single invocation leaked
+its overlay `.qcow2` into `/tmp` instead of being cleaned up - the
+comment above the overlay pattern claimed "every run starts from the
+same clean base image", which was true for the *base* image but said
+nothing about the overlay copies quietly piling up alongside it. Fixed
+by dropping the `exec` and letting the script run as a normal foreground
+wrapper, so the trap fires once QEMU exits.
 
 ## Layout
 
